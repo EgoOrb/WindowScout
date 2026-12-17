@@ -3,7 +3,7 @@ import AppKit
 final class SearchView: NSView {
     override var isFlipped: Bool { true }
     var toggle = false
-    var shortcut = "⌘ ⇧ ⌥"
+    var shortcut = "⌥ + ⌥"
     var query = ""
     var rows = [Target]()
     var selected = 0
@@ -22,9 +22,10 @@ final class SearchView: NSView {
         NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 22, weight: .medium))?
             .draw(in: NSRect(x: 22, y: 21, width: 24, height: 24))
-        label(query.isEmpty ? "Find a window" : String(query.suffix(32)), 60, 17, 435, 24,
+        label(query.isEmpty ? "Find a window" : String(query.suffix(32)), 60, 17, 365, 24,
               query.isEmpty ? .secondaryLabelColor : .labelColor)
-        label(shortcut, 510, 24, 80, 15, .secondaryLabelColor, .medium)
+        let width = min(135, ceil((shortcut as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 15, weight: .medium)]).width) + 2)
+        label(shortcut, 558 - width, 24, width, 15, .secondaryLabelColor, .medium)
         NSColor.separatorColor.setFill()
         NSRect(x: 18, y: 66, width: 544, height: 1).fill()
         if rows.isEmpty {

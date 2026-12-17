@@ -17,11 +17,19 @@ final class Scout: NSObject, NSApplicationDelegate {
     var defaults = UserDefaults.standard
     var toggle = false
     let preferences = NSMenu(title: "Settings")
-    enum Choice: Int { case both, chord, spring, toggle }
+    enum Choice: Int { case both, custom, record, spring, toggle }
+
+    var savedShortcut: Shortcut?
+    var useRecorder: () -> Shortcut? = recordShortcut
 
     func configureSettings() {
         defaults.register(defaults: ["bothOption": true, "toggleMode": false])
-        keyboard.useBoth = defaults.bool(forKey: "bothOption")
+        if let data = defaults.data(forKey: "customShortcut"),
+           let shortcut = try? JSONDecoder().decode(Shortcut.self, from: data), shortcut.valid {
+            savedShortcut = shortcut
+        }
+        // Older versions stored false for the retired three-modifier preset.
+        keyboard.custom = defaults.bool(forKey: "bothOption") ? nil : savedShortcut
         toggle = defaults.bool(forKey: "toggleMode")
         func add(_ title: String, _ choice: Choice) {
             let item = preferences.addItem(withTitle: title, action: #selector(selectSetting(_:)), keyEquivalent: "")
@@ -30,7 +38,8 @@ final class Scout: NSObject, NSApplicationDelegate {
         }
         preferences.addItem(NSMenuItem(title: "Shortcut", action: nil, keyEquivalent: ""))
         add("Both Option Keys  ⌥ + ⌥", .both)
-        add("Command + Shift + Option  ⌘⇧⌥", .chord)
+        add("Custom", .custom)
+        add("Record Custom Shortcut…", .record)
         preferences.addItem(.separator())
         preferences.addItem(NSMenuItem(title: "Behavior", action: nil, keyEquivalent: ""))
         add("Spring-Loaded", .spring)
@@ -43,9 +52,21 @@ final class Scout: NSObject, NSApplicationDelegate {
         cancel()
         state = Session()
         switch choice {
-        case .both, .chord:
-            keyboard.useBoth = choice == .both
-            defaults.set(keyboard.useBoth, forKey: "bothOption")
+        case .both:
+            keyboard.custom = nil
+            defaults.set(true, forKey: "bothOption")
+        case .custom:
+            keyboard.custom = savedShortcut
+            defaults.set(false, forKey: "bothOption")
+        case .record:
+            keyboard.recording = true
+            defer { keyboard.recording = false }
+            guard let shortcut = useRecorder(), shortcut.valid,
+                  let data = try? JSONEncoder().encode(shortcut) else { return }
+            savedShortcut = shortcut
+            keyboard.custom = shortcut
+            defaults.set(data, forKey: "customShortcut")
+            defaults.set(false, forKey: "bothOption")
         case .spring, .toggle:
             toggle = choice == .toggle
             defaults.set(toggle, forKey: "toggleMode")
@@ -57,11 +78,15 @@ final class Scout: NSObject, NSApplicationDelegate {
 
     func updateSettings() {
         for item in preferences.items where item.action != nil {
-            let selected = item.tag == (keyboard.useBoth ? Choice.both : .chord).rawValue ||
+            if item.tag == Choice.custom.rawValue {
+                item.isHidden = savedShortcut == nil
+                item.title = "Custom  " + (savedShortcut?.label ?? "")
+            }
+            let selected = item.tag == (keyboard.custom == nil ? Choice.both : .custom).rawValue ||
                 item.tag == (toggle ? Choice.toggle : .spring).rawValue
             item.state = selected ? .on : .off
         }
-        overlay.view.shortcut = keyboard.useBoth ? "⌥ + ⌥" : "⌘ ⇧ ⌥"
+        overlay.view.shortcut = keyboard.custom?.label ?? "⌥ + ⌥"
         overlay.view.toggle = toggle
         status?.button?.toolTip = "WindowScout  •  " + hint
         if ready { info.title = hint }

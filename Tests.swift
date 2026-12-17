@@ -8,21 +8,35 @@ func runTests(_ scout: Scout) {
     let suite = "WindowScout.tests." + UUID().uuidString
     scout.defaults = UserDefaults(suiteName: suite)!
     defer { scout.defaults.removePersistentDomain(forName: suite) }
+    scout.defaults.set(false, forKey: "bothOption")
     scout.configureSettings()
-    precondition(scout.keyboard.useBoth && !scout.toggle)
+    precondition(scout.keyboard.custom == nil && !scout.toggle)
     func select(_ choice: Scout.Choice) {
         let item = scout.preferences.items.first { $0.action != nil && $0.tag == choice.rawValue }!
         scout.selectSetting(item)
-        precondition(item.state == .on && scout.preferences.items.filter { $0.state == .on }.count == 2)
+        precondition((choice == .record || item.state == .on) && scout.preferences.items.filter { $0.state == .on }.count == 2)
     }
     scout.connect()
+    var current: CGEventFlags = []
+    flags([.maskShift, .maskAlternate, .maskCommand])
+    precondition(!scout.state.active)
+    flags([])
+    let modifiers: CGEventFlags = [.maskControl, .maskShift]
+    var recorder = ShortcutRecorder()
+    recorder.update(.maskControl)
+    precondition(recorder.candidate?.valid == false)
+    recorder.update(modifiers)
+    recorder.update(.maskControl)
+    recorder.update([])
+    precondition(recorder.candidate == Shortcut(modifiers))
+    scout.useRecorder = { recorder.candidate }
+    select(.record)
     var chosen = [String]()
     scout.focus = { chosen.append($0.title) }
     let data = ["Alpha", "Beta", "Better"].map {
         Target(app: NSRunningApplication.current, element: AXUIElementCreateApplication(getpid()),
                name: "Demo", title: $0, minimized: false)
     }
-    var current: CGEventFlags = []
     func flags(_ value: CGEventFlags) {
         let e = CGEvent(source: nil)!
         current = value
@@ -38,12 +52,12 @@ func runTests(_ scout: Scout) {
     func flush() { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
     let left: CGEventFlags = [.maskAlternate, Keyboard.left]
     let right: CGEventFlags = [.maskAlternate, Keyboard.right]
-    for (both, first, last) in [(false, CGEventFlags.maskCommand, CGEventFlags.maskShift), (true, left, right), (true, right, left)] {
+    for (both, first, last) in [(false, CGEventFlags.maskControl, CGEventFlags.maskShift), (true, left, right), (true, right, left)] {
         chosen = []
-        select(both ? .both : .chord)
+        select(both ? .both : .custom)
         select(.spring)
-        let trigger = both ? Keyboard.both : Keyboard.chord
-        flags(both ? Keyboard.chord : Keyboard.both)
+        let trigger = both ? Keyboard.both : modifiers
+        flags(both ? modifiers : Keyboard.both)
         precondition(!scout.state.active)
         flags(first)
         precondition(!scout.state.active)
@@ -78,10 +92,10 @@ func runTests(_ scout: Scout) {
         precondition(chosen == ["Better", "Beta"])
     }
     for both in [true, false] {
-        select(both ? .both : .chord)
+        select(both ? .both : .custom)
         select(.toggle)
-        precondition(scout.toggle && scout.keyboard.useBoth == both && scout.overlay.view.toggle)
-        let trigger = both ? Keyboard.both : Keyboard.chord
+        precondition(scout.toggle && (scout.keyboard.custom == nil) == both && scout.overlay.view.toggle)
+        let trigger = both ? Keyboard.both : modifiers
         func tap() { flags(trigger); flags(trigger); flags([]) }
         chosen = []
         tap()
@@ -123,8 +137,63 @@ func runTests(_ scout: Scout) {
     let relaunched = Scout()
     relaunched.defaults = UserDefaults(suiteName: suite)!
     relaunched.configureSettings()
-    precondition(relaunched.toggle && !relaunched.keyboard.useBoth)
+    precondition(relaunched.toggle && relaunched.keyboard.custom == Shortcut(modifiers))
+    let triggerKey = UInt16(kVK_Space)
+    recorder.update(.maskControl)
+    recorder.update(.maskControl, key: triggerKey)
+    recorder.update([])
+    precondition(recorder.candidate == Shortcut(.maskControl, key: triggerKey))
+    select(.record)
+    select(.both)
+    select(.custom)
+    scout.useRecorder = { nil }
+    select(.record)
+    precondition(scout.keyboard.custom == recorder.candidate)
+    let restored = Scout()
+    restored.defaults = scout.defaults
+    restored.configureSettings()
+    precondition(restored.keyboard.custom == recorder.candidate)
+    func space(_ type: CGEventType, repeated: Bool = false) -> Bool {
+        let e = CGEvent(keyboardEventSource: nil, virtualKey: triggerKey, keyDown: type == .keyDown)!
+        e.flags = current
+        e.setIntegerValueField(.keyboardEventAutorepeat, value: repeated ? 1 : 0)
+        return scout.keyboard.handle(type, e)
+    }
+    for releaseModifierFirst in [true, false] {
+        chosen = []
+        select(.spring)
+        flags([.maskControl,.maskShift])
+        precondition(!space(.keyDown) && !space(.keyUp))
+        flags(.maskControl)
+        precondition(!scout.state.active && space(.keyDown))
+        scout.receive(data, token: scout.generation)
+        precondition(space(.keyDown, repeated: true) && scout.state.query.isEmpty)
+        key(kVK_ANSI_B)
+        if releaseModifierFirst { flags([]); precondition(!scout.state.active) }
+        precondition(space(.keyUp) && !scout.state.active)
+        flags([])
+        flush()
+        precondition(chosen == ["Beta"])
+    }
+    select(.toggle)
+    for active in [true, false] {
+        flags(.maskControl)
+        precondition(space(.keyDown) && space(.keyDown, repeated: true) && space(.keyUp))
+        flags([])
+        precondition(scout.state.active == active)
+        if active { key(kVK_ANSI_B) }
+    }
+    precondition(!space(.keyDown) && !space(.keyUp))
+    let f6 = Shortcut([], key: UInt16(kVK_F6))
+    precondition(f6.valid && f6.label == "F6")
+    precondition(!Shortcut([], key: UInt16(kVK_Escape)).valid)
+    scout.useRecorder = { f6 }
+    select(.record)
+    key(kVK_F6)
+    precondition(scout.state.active && scout.state.query.isEmpty)
+    key(kVK_F6)
+    precondition(!scout.state.active)
     if NSScreen.screens.isEmpty { print("Skipped onscreen visibility check") }
-    print("Passed both shortcuts in both modes, menu choices, saved preferences, navigation, cancellation and delayed results")
+    print("Passed both Option keys, custom modifiers and custom key combinations in both modes, menu choices, saved preferences, navigation, cancellation and delayed results")
 }
 #endif

@@ -27,8 +27,10 @@ The build script compiles for the current Mac and signs the app locally. Rebuild
 
 Click the WindowScout menu bar icon and open **Settings**. Checkmarks show the current choices. Both settings are saved automatically.
 
-- **Shortcut** — Choose both Option keys (default) or Command + Shift + Option. The latter also works on keyboards that cannot distinguish the Option keys.
+- **Shortcut** — Both Option keys are the default. Choose **Record Custom Shortcut…**, press the combination, and click **Save**. Escape cancels recording. You can switch back to **Both Option Keys** without losing your custom shortcut.
 - **Behavior** — Choose Spring-Loaded (default) or Toggle.
+
+The recorder accepts one key with optional modifiers, or two or more different modifiers together (Control, Option, Shift, Command). Try Control + Option + Space. Pick a combination that macOS and your apps do not already use. A single unmodified key will be reserved globally. Custom shortcuts follow physical key positions.
 
 In **Spring-Loaded** mode, hold the shortcut while typing. Release any shortcut key to switch to the selected window.
 
@@ -36,11 +38,11 @@ In **Toggle** mode, tap the shortcut and release it. Type your search and press 
 
 In either mode, use ↑ or ↓ to select, Tab to advance, Delete to erase and Escape to cancel.
 
-The selected shortcut reserves combinations that use those modifiers while WindowScout runs. Quit from the menu bar to restore them. Search uses the current keyboard layout without the held modifiers. Input methods that need text composition are unsupported. Secure keyboard entry may prevent the shortcut from working.
+WindowScout intercepts the selected shortcut while running. Quit from the menu bar to restore them. Search uses the current keyboard layout without the held modifiers. Input methods that need text composition are unsupported. Secure keyboard entry may prevent the shortcut from working.
 
 WindowScout reads the window list of regular applications through macOS Accessibility. Some applications, other Spaces and full-screen windows may limit what can be found or raised. Releasing with a typed query during loading allows up to one more second for results.
 
-The keyboard event tap runs locally. WindowScout does not save keystrokes, search history or window titles to disk or send them over the network.
+The keyboard event tap runs locally. WindowScout stores your chosen shortcut and behavior locally. It does not save search text or window titles to disk or send them over the network.
 
 ## Tests
 

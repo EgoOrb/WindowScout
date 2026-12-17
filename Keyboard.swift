@@ -26,12 +26,14 @@ final class Keyboard {
     var acceptsUnmodifiedKeys: () -> Bool = { false }
     var onKey: (UInt16) -> Bool = { _ in false }
     var onDisable: () -> Void = {}
-    static let chord: CGEventFlags = [.maskCommand, .maskShift, .maskAlternate]
+    var recording = false { didSet { triggered = false } }
+    var custom: Shortcut? { didSet { triggered = false } }
+    private var triggered = false
 
     static let left = CGEventFlags(rawValue: UInt64(NX_DEVICELALTKEYMASK))
     static let right = CGEventFlags(rawValue: UInt64(NX_DEVICERALTKEYMASK))
     static let both: CGEventFlags = [.maskAlternate, left, right]
-    var useBoth = false
+
 
     func start() -> Bool {
         if let tap { CGEvent.tapEnable(tap: tap, enable: true); return true }
@@ -50,20 +52,47 @@ final class Keyboard {
 
     func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            triggered = false
             onDisable()
             swallowed.removeAll()
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return false
         }
-        let held = event.flags.contains(useBoth ? Self.both : Self.chord)
+        guard !recording else { return false }
+        let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
+        let repeated = type == .keyDown && event.getIntegerValueField(.keyboardEventAutorepeat) != 0
         if type == .flagsChanged {
-            onFlags(held)
+            if let custom {
+                if triggered {
+                    if !event.flags.contains(custom.flags) { triggered = false }
+                } else if custom.key == nil {
+                    triggered = event.flags.intersection(Shortcut.mask) == custom.flags
+                }
+            } else {
+                triggered = event.flags.contains(Self.both)
+            }
+            onFlags(triggered)
             return false
         }
-        let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
-        if type == .keyUp { return swallowed.remove(code) != nil }
-        let capture = held || acceptsUnmodifiedKeys()
-        if event.getIntegerValueField(.keyboardEventAutorepeat) != 0 && swallowed.contains(code) {
+        if type == .keyUp {
+            if triggered && custom?.key == code {
+                triggered = false
+                onFlags(false)
+            }
+            return swallowed.remove(code) != nil
+        }
+        if let custom, custom.key == code {
+            // Keep swallowing auto-repeat even if a modifier was released first.
+            if repeated && swallowed.contains(code) { return true }
+            if !repeated && event.flags.intersection(Shortcut.mask) == custom.flags {
+                triggered = true
+                swallowed.insert(code)
+                onFlags(true)
+                return true
+            }
+        }
+        let capture = triggered || acceptsUnmodifiedKeys()
+        if repeated && swallowed.contains(code) {
             if capture { _ = onKey(code) }
             return true
         }
