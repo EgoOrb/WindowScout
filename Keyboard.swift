@@ -23,6 +23,7 @@ final class Keyboard {
     var tap: CFMachPort?
     var swallowed = Set<UInt16>()
     var onFlags: (Bool) -> Void = { _ in }
+    var acceptsUnmodifiedKeys: () -> Bool = { false }
     var onKey: (UInt16) -> Bool = { _ in false }
     var onDisable: () -> Void = {}
     static let chord: CGEventFlags = [.maskCommand, .maskShift, .maskAlternate]
@@ -61,11 +62,12 @@ final class Keyboard {
         }
         let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
         if type == .keyUp { return swallowed.remove(code) != nil }
+        let capture = held || acceptsUnmodifiedKeys()
         if event.getIntegerValueField(.keyboardEventAutorepeat) != 0 && swallowed.contains(code) {
-            if held { _ = onKey(code) }
+            if capture { _ = onKey(code) }
             return true
         }
-        if held, onKey(code) {
+        if capture, onKey(code) {
             swallowed.insert(code)
             return true
         }

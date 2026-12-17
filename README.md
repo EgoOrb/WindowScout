@@ -23,11 +23,18 @@ The build script compiles for the current Mac and signs the app locally. Rebuild
 2. Quit other WindowScout copies. Open WindowScout. Choose Open Settings and enable WindowScout under System Settings → Privacy & Security → Accessibility. Use the + button to add the app if needed.
 3. Look for the small window icon in the menu bar. If the menu still reports a missing permission, quit WindowScout from that menu and reopen it.
 
-## Find a window
+## Settings
 
-Hold both Option keys together and type part of an app name or window title. Use ↑ or ↓ to select, Tab to advance and Delete to erase. Release any shortcut key to switch. Press Escape while holding the shortcut to cancel.
+Click the WindowScout menu bar icon and open **Settings**. Checkmarks show the current choices. Both settings are saved automatically.
 
-To use Command, Shift and Option together, uncheck **Use Both Option Keys** in the menu bar. The preference persists across launches. Remapped keyboards may not report separate Option keys.
+- **Shortcut** — Choose both Option keys (default) or Command + Shift + Option. The latter also works on keyboards that cannot distinguish the Option keys.
+- **Behavior** — Choose Spring-Loaded (default) or Toggle.
+
+In **Spring-Loaded** mode, hold the shortcut while typing. Release any shortcut key to switch to the selected window.
+
+In **Toggle** mode, tap the shortcut and release it. Type your search and press Return to switch. Tap the shortcut again to dismiss search without switching.
+
+In either mode, use ↑ or ↓ to select, Tab to advance, Delete to erase and Escape to cancel.
 
 The selected shortcut reserves combinations that use those modifiers while WindowScout runs. Quit from the menu bar to restore them. Search uses the current keyboard layout without the held modifiers. Input methods that need text composition are unsupported. Secure keyboard entry may prevent the shortcut from working.
 

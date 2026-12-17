@@ -5,6 +5,16 @@ import Carbon
 func runTests(_ scout: Scout) {
     precondition(Search.rank(["Safari Café", "Music", "Finder"], query: "cafe sfr") == [0])
     precondition(Search.rank(["Calendar", "Calculator"], query: "zzz").isEmpty)
+    let suite = "WindowScout.tests." + UUID().uuidString
+    scout.defaults = UserDefaults(suiteName: suite)!
+    defer { scout.defaults.removePersistentDomain(forName: suite) }
+    scout.configureSettings()
+    precondition(scout.keyboard.useBoth && !scout.toggle)
+    func select(_ choice: Scout.Choice) {
+        let item = scout.preferences.items.first { $0.action != nil && $0.tag == choice.rawValue }!
+        scout.selectSetting(item)
+        precondition(item.state == .on && scout.preferences.items.filter { $0.state == .on }.count == 2)
+    }
     scout.connect()
     var chosen = [String]()
     scout.focus = { chosen.append($0.title) }
@@ -30,7 +40,8 @@ func runTests(_ scout: Scout) {
     let right: CGEventFlags = [.maskAlternate, Keyboard.right]
     for (both, first, last) in [(false, CGEventFlags.maskCommand, CGEventFlags.maskShift), (true, left, right), (true, right, left)] {
         chosen = []
-        scout.keyboard.useBoth = both
+        select(both ? .both : .chord)
+        select(.spring)
         let trigger = both ? Keyboard.both : Keyboard.chord
         flags(both ? Keyboard.chord : Keyboard.both)
         precondition(!scout.state.active)
@@ -66,7 +77,54 @@ func runTests(_ scout: Scout) {
         flush()
         precondition(chosen == ["Better", "Beta"])
     }
+    for both in [true, false] {
+        select(both ? .both : .chord)
+        select(.toggle)
+        precondition(scout.toggle && scout.keyboard.useBoth == both && scout.overlay.view.toggle)
+        let trigger = both ? Keyboard.both : Keyboard.chord
+        func tap() { flags(trigger); flags(trigger); flags([]) }
+        chosen = []
+        tap()
+        precondition(scout.state.active)
+        scout.receive(data, token: scout.generation)
+        key(kVK_ANSI_B)
+        key(kVK_DownArrow)
+        key(kVK_Return)
+        flush()
+        precondition(chosen == ["Better"] && !scout.state.active)
+        let ordinary = CGEvent(keyboardEventSource: nil, virtualKey: UInt16(kVK_ANSI_B), keyDown: true)!
+        ordinary.flags = []
+        precondition(!scout.keyboard.handle(.keyDown, ordinary))
+        precondition(!scout.keyboard.handle(.keyUp, ordinary))
+        tap()
+        let stale = scout.generation
+        key(kVK_ANSI_B)
+        key(kVK_Return)
+        tap()
+        scout.receive(data, token: stale)
+        flush()
+        precondition(!scout.state.active && chosen.count == 1)
+        tap()
+        key(kVK_Escape)
+        precondition(!scout.state.active)
+        tap()
+        key(kVK_ANSI_B)
+        key(kVK_ANSI_KeypadEnter)
+        scout.receive(data, token: scout.generation)
+        flush()
+        precondition(chosen == ["Better","Beta"] && !scout.state.active)
+        tap()
+        let old = scout.generation
+        select(.spring)
+        scout.receive(data, token: old)
+        precondition(!scout.state.active && scout.matches.isEmpty)
+        select(.toggle)
+    }
+    let relaunched = Scout()
+    relaunched.defaults = UserDefaults(suiteName: suite)!
+    relaunched.configureSettings()
+    precondition(relaunched.toggle && !relaunched.keyboard.useBoth)
     if NSScreen.screens.isEmpty { print("Skipped onscreen visibility check") }
-    print("Passed original chord, both Option press and release orders, filtering, cancellation and early release")
+    print("Passed both shortcuts in both modes, menu choices, saved preferences, navigation, cancellation and delayed results")
 }
 #endif

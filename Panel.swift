@@ -2,6 +2,7 @@ import AppKit
 
 final class SearchView: NSView {
     override var isFlipped: Bool { true }
+    var toggle = false
     var shortcut = "⌘ ⇧ ⌥"
     var query = ""
     var rows = [Target]()
@@ -43,7 +44,7 @@ final class SearchView: NSView {
                   chosen ? .alternateSelectedControlTextColor.withAlphaComponent(0.85) : .secondaryLabelColor)
         }
         label("↑ ↓  Select       Esc  Cancel", 22, bounds.height-29, 270, 12, .secondaryLabelColor)
-        label("Release keys to switch", 425, bounds.height-29, 150, 12, .secondaryLabelColor)
+        label(toggle ? "Return to switch" : "Release keys to switch", 425, bounds.height-29, 150, 12, .secondaryLabelColor)
     }
 }
 

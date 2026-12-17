@@ -35,15 +35,19 @@ struct Session {
     var active = false
     var query = ""
     var selection = 0
-    var cancelled = false
-    mutating func flags(_ held: Bool) -> Bool {
-        if !held { cancelled = false }
-        guard held != active, !cancelled else { return false }
-        active = held
-        if held { query = ""; selection = 0 }
+    private var chordDown = false
+    var cancelled: Bool { chordDown && !active }
+
+    mutating func flags(_ held: Bool, toggle: Bool) -> Bool {
+        guard held != chordDown else { return false }
+        chordDown = held
+        if toggle && !held { return false }
+        if !held && !active { return false }
+        active = toggle ? !active : held
+        if active { query = ""; selection = 0 }
         return true
     }
-    mutating func cancel() { active = false; cancelled = true }
+    mutating func cancel() { active = false; query = ""; selection = 0 }
     mutating func move(_ step: Int, count: Int) {
         selection = count == 0 ? 0 : (selection + step + count) % count
     }
