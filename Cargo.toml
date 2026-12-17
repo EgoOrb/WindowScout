@@ -1,0 +1,26 @@
+[package]
+name = "windowscout"
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.95"
+
+[dependencies]
+unicode-normalization = "0.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-reactor = "0.101"
+windows-sys = { version = "0.61", features = ["Win32_Foundation","Win32_Graphics_Dwm","Win32_Graphics_Gdi","Win32_Security","Win32_System_Threading","Win32_System_LibraryLoader","Win32_UI_Input_KeyboardAndMouse","Win32_UI_WindowsAndMessaging","Win32_UI_Shell"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = {version="0.3.2", default-features=false,features=["libc","NSApplication","NSRunningApplication","NSWorkspace","NSWindow","NSPanel","NSScreen","NSStatusItem","NSStatusBar","NSMenu","NSMenuItem","NSTextField","NSView","NSColor","NSFont","NSButton","NSStatusBarButton","NSControl","NSResponder","NSImage","NSAlert","NSEvent","NSGraphics","NSCell","NSButtonCell","NSAccessibilityProtocols","NSPasteboard","NSImageView","block2","objc2-core-foundation"]}
+objc2-foundation = {version="0.3.2",features=["NSUserDefaults","NSTimer","NSRunLoop","block2"]}
+dispatch2="0.3"
+core-foundation="0.10"
+accessibility-sys = "0.2"
+
+[features]
+portable = ["dep:windows-reactor-setup"]
+
+[build-dependencies]
+windows-reactor-setup = { version = "0.101", optional = true }
